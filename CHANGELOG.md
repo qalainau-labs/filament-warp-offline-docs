@@ -5,7 +5,12 @@ All notable changes to `qalainau/filament-warp-offline` will be documented in th
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.2.3] - 2026-11-30
+
+### Fixed
+
+- **`WarpOffline.whenIdle()` now waits for a change you just made to be sent**: right after you saved, deleted or resolved a conflict while connected, `whenIdle()` resolved before the change was sent (Warp Offline waits 0.4 seconds before sending), so a browser test that checked the server or the queue after `whenIdle()` could read the old value. It now also waits for the change to be written on the device and sent, and for 150 ms after the last key press or click.
+- `whenIdle()` also waits for a text field bound with `wire:model.live` and no debounce of its own (such as a Filament filter with `deferFilters(false)`): Livewire waits 150 ms before sending what you typed, and `whenIdle()` could resolve before that.
 
 ## [1.2.2] - 2026-11-26
 
