@@ -1063,6 +1063,25 @@ Return the tenant **model** when you can: `tenant_type` is then its morph class,
 
 Both tables have an index that starts with the tenant (`tenant_type`, `tenant_id`, `created_at`), for the change log and for exporting one company's data.
 
+## Content Security Policy (CSP nonce)
+
+If your app sends a Content Security Policy without `'unsafe-inline'` in `script-src` and gives each response a nonce with Laravel's `Vite::useCspNonce()` (in a middleware, before the page is rendered), the plugin's inline scripts carry that nonce, so nothing is blocked. This covers the scripts in the page head (the guard for failed Livewire requests while offline) and the script that keeps what people type before a field's JavaScript arrives. Livewire and Filament add the same nonce to their own scripts. Without a nonce, the plugin outputs exactly the same HTML as before.
+
+```php
+use Illuminate\Support\Facades\Vite;
+
+// In a middleware, before $next($request):
+Vite::useCspNonce();
+
+$response = $next($request);
+$response->headers->set(
+    'Content-Security-Policy',
+    "script-src 'self' 'nonce-".Vite::cspNonce()."' 'unsafe-eval'",
+);
+```
+
+Keep `'unsafe-eval'`: the Alpine.js bundled with Livewire evaluates `x-data` and `x-on` expressions with `new Function`.
+
 ## Testing it
 
 - **The *Work offline* switch** on each offline list page (and on the Offline page) uses the offline table and form while still connected; create and edit URLs of offline resources open the offline form too. Changes wait until it is switched off.
