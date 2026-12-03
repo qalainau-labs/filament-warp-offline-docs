@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-03
+
+### Added
+
+- When Warp Audit is installed, each change synced from a device is recorded as one named operation (`warp-offline.sync`) instead of many separate changes.
+
 ## [1.3.0] - 2026-12-01
 
 ### Added
