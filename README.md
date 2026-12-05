@@ -23,7 +23,7 @@ Switch on airplane mode (or the demo's *Work offline* switch), record an inspect
 - [Conflicts](#conflicts)
 - [Changes the server refused](#changes-the-server-refused)
 - [Photos and files](#photos-and-files)
-- [Field inputs: scan, signature, location](#field-inputs-scan-signature-location)
+- [Field inputs: scan, signature, location, voice](#field-inputs-scan-signature-location-voice)
 - [The checklist field](#the-checklist-field)
 - [Drawing on a photo (Warp Markup)](#drawing-on-a-photo-warp-markup)
 - [Cards and swipes on phones (Warp Mobile)](#cards-and-swipes-on-phones-warp-mobile)
@@ -206,13 +206,46 @@ Keep the scope to what a person really needs on the road. Every record is encryp
 
 - **Search** looks through the searchable columns, the record title and the scan column.
 - **Sorting** works on every sortable column: by value for columns that are form fields (numbers as numbers, selects by their label), by the displayed text otherwise.
-- **Filters**: `SelectFilter` (single and multiple) and `TernaryFilter` on an attribute. Filters that run their own query cannot run on the device and are not shown offline.
+- **Filters**: `SelectFilter` (single and multiple), `TernaryFilter` on an attribute, and [`OfflineFilter`](#filters-that-work-offline-offlinefilter) for shared conditions and date ranges. Custom query filters are not shown offline.
 - **Columns**: `TextColumn` (badges, icons, descriptions, lists), `IconColumn`, `ImageColumn`, `ColorColumn`, and the editable `ToggleColumn`, `CheckboxColumn`, `SelectColumn` and `TextInputColumn`. A change in an editable column is a queued change like any other. Other columns show their text. As in the online table, a cell stays on one line unless its column has `wrap()`.
 - **Rows changed on the device** are marked *Waiting to send* until the server has them. If the server refuses the change (a rule such as `unique()` fails), the row is marked *Not saved* in red; if someone else changed the same fields, *To resolve*. Records created offline are listed first.
 - **Bulk actions**: delete and any `OfflineAction` with `->bulk()`.
 - **Dates in changed rows** are written like the other rows: the server sends each date column's format (as a sample written with `date()`, `isoDate()`, `dateTime()`…), and the device writes the new value the same way.
 - **Language**: the columns and the rows are in the language of the last sync. After a change of language, the next sync (right away when the page opens online) brings the list again in the new language. Changed while offline, the list stays in the old language until the device is back online.
 - **On phones** (below 640px) each row is a short card with the column labels. With [Warp Mobile](#cards-and-swipes-on-phones-warp-mobile), a table with `mobileCards()` gets the same cards and swipes as online instead.
+
+### Filters that work offline (OfflineFilter)
+
+Define a filter once to select the same records in the online Filament table and the offline table on the device:
+
+```php
+use Qalainau\FilamentWarpOffline\Tables\Filters\OfflineFilter;
+
+->filters([
+    OfflineFilter::make('due_today')->label('Due today')->whereDate('due_at', 'today'),
+    OfflineFilter::make('this_week')->whereDate('due_at', 'this_week'),
+    OfflineFilter::make('open')->label('Not done')->where('status', '!=', 'done'),
+    OfflineFilter::make('low_stock')->whereColumn('quantity', '<', 'reorder_level'),
+    OfflineFilter::make('urgent')->where('priority', '>=', 3)->whereNotNull('assignee_id'),
+    OfflineFilter::make('due')->dateRange('due_at'),
+])
+```
+
+Conditions are joined with AND. Filters have one toggle, unless `dateRange()` adds *From* and *Until* date pickers instead. Either end may be left empty; both ends are inclusive. Use `->default()` to turn a toggle on when opening the table, including offline. Reset clears the offline selections.
+
+| Method | Condition |
+| --- | --- |
+| `where(column, value)` | Equals a scalar or a backed enum's value |
+| `where(column, operator, value)` | `=`, `!=`, `<`, `<=`, `>`, `>=` |
+| `whereIn(column, values)` / `whereNotIn(column, values)` | Included in / excluded from an array of scalar or backed enum values |
+| `whereNull(column)` / `whereNotNull(column)` | Empty / has a value |
+| `whereColumn(first, operator, second)` | Compare two attributes with the same operators |
+| `whereDate(column, period)` | Calendar period in the panel timezone |
+| `dateRange(column)` | User-selected dates, including both ends |
+
+Periods: `today`, `yesterday`, `tomorrow`, `this_week`, `last_week`, `next_week`, `this_month`, `last_month`, `next_month`, `past` (before today), and `future` (after today). The week starts on the day selected by Carbon's locale on the server. Calendar dates use the panel timezone (`FilamentTimezone`); datetime attributes compare the corresponding instants in the application's timezone online. Offline, “today” uses the device clock, so keep it accurate.
+
+Use plain model attributes only; related columns such as `owner.name` are rejected. Unsupported operators, periods and non-scalar values throw `InvalidArgumentException` when defining the filter. Empty values do not match `!=`, including NULL, to keep online and offline results aligned. Do not attach your own `->query()` to an `OfflineFilter`: that replaces its online query while the device still uses the declared conditions. Use a separate ordinary Filament filter for server-only queries.
 
 ## The offline form
 
@@ -227,7 +260,7 @@ The form uses your resource's `form()`. Sections, fieldsets, tabs and wizard ste
 | `ColorPicker`, `TagsInput`, `Hidden` | ✓ |
 | `FileUpload` | ✓ photos and files wait on the device ([details](#photos-and-files)) |
 | `Repeater` (a JSON column, or `relationship()` on a has-many) | ✓ rows are added, removed and reordered offline ([details](#repeater-rows)) |
-| `ScanInput`, `Signature`, `Geolocation` (this package) | ✓ ([details](#field-inputs-scan-signature-location)) |
+| `ScanInput`, `Signature`, `Geolocation`, `VoiceNote` (this package) | ✓ ([details](#field-inputs-scan-signature-location-voice)) |
 | `Checklist` (this package) | ✓ a result, a note and photos for each point ([details](#the-checklist-field)) |
 | `MarkupField` of [Warp Markup](https://warpui.com/markup) (1.4 or later) | ✓ arrows, circles and numbered pins on a photo or a diagram ([details](#drawing-on-a-photo-warp-markup)) |
 | Anything else (`RichEditor`, `Builder`, `KeyValue`, custom fields…) | Shown as text, *cannot be changed offline* — the online form still works as usual |
@@ -545,6 +578,40 @@ Good to know:
 - Filters, search, actions and pagination of the relation manager are not available offline, and columns that are editable online (`SelectColumn`, `TextInputColumn`) show their value as text.
 - An `infolist()` of the view page is not drawn offline: the read-only view shows the fields of `form()`.
 
+## Documents to take along (references())
+
+Carry manuals, drawings and photos with a record so field staff can open them without a signal. **Prepare to go offline** downloads documents after the records and photos, keeping shared files only once.
+
+```php
+use Qalainau\FilamentWarpOffline\OfflineReference;
+
+public static function offline(OfflineConfig $offline): OfflineConfig
+{
+    return $offline->references([
+        OfflineReference::make('manual')
+            ->label('Manual')
+            ->disk('public')
+            ->files(fn (Inspection $record) => $record->equipment?->manual_path),
+        OfflineReference::make('drawings'),
+    ]);
+}
+```
+
+| Method | Purpose |
+| --- | --- |
+| `OfflineReference::make(name:)` | Unique reference name within the resource. Without `files()`, reads this model attribute (a path or an array of paths). |
+| `label(string\|Closure)` | Heading in Documents. Defaults to the name as a headline. |
+| `disk(?string)` | Storage disk; defaults to `filesystems.default`. |
+| `files(?Closure)` | Receives `$record`; returns a path, an array of paths or `null`. Missing files are ignored; at most 20 files per reference. |
+| `OfflineConfig::references(array)` | Registers references; duplicate names and other types are rejected. |
+| `referenceCacheLimit(megabytes: 500)` | Plugin option: maximum total document bytes kept on the device (default 500 MB). Files that do not fit are skipped; smaller files can still fit. |
+
+The offline form and detail show **Documents**, grouped by label, with each file's name and size. A document already on the device is decrypted and opened in a new tab; if popups are blocked, it downloads instead. A missing document opens from the server while connected, and is disabled without a connection. The Offline page shows the total and warns about skipped or failed downloads.
+
+Documents are encrypted on the device with the same vault as records and photos, and are removed when device data is wiped. Opening a document hands its decrypted content to the browser's PDF or image viewer, where it becomes a temporary browser file. The download route applies the dataset's current `query()` and tenant scope, and accepts an opaque file ID, never a client-supplied storage path.
+
+Replacing a file without changing its record is picked up on the next **Prepare to go offline** or full refresh (`fullSyncEvery()`). Unused document IDs are removed during preparation. Resources without references keep their existing behavior.
+
 ## Sending changes: once, checked, in order
 
 - **Once.** Every change carries a UUID. The server stores the result with it; a change sent twice (the answer was lost, two tabs were open) is not applied twice — the first result is returned.
@@ -593,18 +660,46 @@ A change can be refused because a rule only the server can check failed (`unique
 - When the connection is back, each file is uploaded first — to the field's disk and directory, with the field's visibility, checked against its accepted types and maximum size — and the change then refers to the stored path. Each upload has an ID too: sending it again does not store it twice.
 - Files that were uploaded but never used by a saved change (the person discarded the change) are deleted by `warp-offline:prune`.
 
-## Field inputs: scan, signature, location
+### Photos only on Wi-Fi (uploadsOnWifiOnly())
 
-Three Filament form fields for field work. They work in the normal online form and in the offline form alike.
+On metered field devices, hold changes with photos or files until an unrestricted connection is available. Text-only changes still send automatically. This option is off by default.
+
+```php
+FilamentWarpOfflinePlugin::make()
+    ->uploadsOnWifiOnly()
+```
+
+The browser's connection information is checked in this order:
+
+| Connection information | Hold changes with files? |
+| --- | --- |
+| No connection information | No |
+| `type` is `wifi` or `ethernet` (even with data saving on) | No |
+| `saveData` is `true` | Yes |
+| `type` is `cellular` | Yes |
+| `effectiveType` is `slow-2g`, `2g` or `3g` | Yes |
+| Anything else (including `4g` without a cellular type or data saving) | No |
+
+**Sync now** sends everything, including photos, over the current connection. Automatic sending resumes when the connection becomes unrestricted.
+
+Safari on iPhone and Firefox do not report the connection type, so changes send immediately as before. While waiting, records remain on this device and can be opened offline. Later changes to the same record wait too, preserving their order; changes to other records can still send.
+
+## Field inputs: scan, signature, location, voice
+
+Four Filament form fields for field work. They work in the normal online form and in the offline form alike.
 
 ```php
 use Qalainau\FilamentWarpOffline\Forms\Components\Geolocation;
 use Qalainau\FilamentWarpOffline\Forms\Components\ScanInput;
 use Qalainau\FilamentWarpOffline\Forms\Components\Signature;
+use Qalainau\FilamentWarpOffline\Forms\Components\VoiceNote;
 
 ScanInput::make('serial_number')->placeholder('Scan the label'),
 
 Signature::make('customer_signature')->penColor('#1e3a8a'),
+
+VoiceNote::make('memo_audio')
+    ->maxSeconds(120)->disk('public')->directory('voice-notes'),
 
 Geolocation::make('location')->captureAutomatically(),
 ```
@@ -612,10 +707,25 @@ Geolocation::make('location')->captureAutomatically(),
 | Field | Stores | Column |
 | --- | --- | --- |
 | `ScanInput` | The text read from a QR code or barcode (or typed). Uses the browser's barcode reader where available (Chrome on Android, Safari 17+ on macOS…) and otherwise reads QR codes with a bundled reader. | `string` |
+| `VoiceNote` | The path to one audio file. Record, stop, play back, record again or remove. | `string` |
 | `Signature` | A PNG image as a `data:` URL. Drawn with a finger, a pen or a mouse; *Sign again* starts over. | `text` / `longText` |
 | `Geolocation` | `['lat' => …, 'lng' => …, 'accuracy' => metres, 'at' => ISO 8601]`, from GPS — which works without mobile data. `captureAutomatically()` records it when the form opens. | `json` (cast to `array`) |
 
 `scanColumn('serial_number')` on the offline config also puts a **Scan** button next to the offline table's search: scan a label and the matching record opens.
+
+### Voice notes
+
+`VoiceNote` records up to 120 seconds by default (`maxSeconds()` accepts 1–600 or a closure), with a default file size limit of 10240 KB. You can override `acceptedFileTypes()` and `maxSize()`. It always stores one file, even if `multiple()` is called.
+
+Recording needs HTTPS and microphone permission. Safari on iPhone records MP4 audio; when recording is unavailable or permission is denied, people can choose an audio file instead. There is no transcription. Offline recordings stay encrypted on the device until sent, using the same file queue as photos, and follow `uploadsOnWifiOnly()`.
+
+Use an infolist entry to play saved recordings (private files use a temporary URL when supported):
+
+```php
+use Qalainau\FilamentWarpOffline\Infolists\Components\VoiceNoteEntry;
+
+VoiceNoteEntry::make('memo_audio')->disk('public'),
+```
 
 ## The checklist field
 
@@ -815,7 +925,6 @@ FilamentWarpOfflinePlugin::make()
 - The rules only narrow what the plugin allows (`page(false)`, the resources' `canView`). They cannot open anything more.
 - When you give a rule, a guest gets `false` from both.
 
-
 **Your own policies count too.** When your app has a policy for a model of this plugin, the change log and devices lists (`OfflineChangeResource`, `OfflineDeviceResource`) also asks it (`viewAny`; removing a device also asks `delete`), together with the plugin's own options — so a role that may not use the screen gets a 403 there too. Without a policy nothing changes (also with Filament's `strictAuthorization()`).
 
 ## Protecting the device
@@ -900,6 +1009,20 @@ Good to know:
 - In a panel with tenancy (or [`tenantKey()`](#panels-without-tenancy-tenantkey)) the list shows the current tenant's devices only, and a device's report never changes another person's or tenant's row.
 - The question a signed-out device asks (`GET {panel}/warp-offline/devices/{id}`) needs no login, by design. The ID is a random UUID the device made up, the answer is only *delete: yes or no*, and the route is limited to 30 requests a minute per address.
 
+### Device reports (`diagnostics()`)
+
+When someone cannot send their changes, ask them to press **Send device status** on the *Offline* page. Administrators can open **View report** in the device list; **Last report** shows when the latest report arrived.
+
+```php
+FilamentWarpOfflinePlugin::make()
+    ->devices(canView: fn (): bool => auth()->user()->is_admin)
+    ->diagnostics()
+```
+
+A report contains counts of waiting, refused and conflicting changes per list; up to 20 recent problems with field names and server messages; the last error and sync time; storage usage and unsent file counts and sizes; browser, app version, connection, app installation, PIN status and the *Work offline* switch. Typed values, record contents and photos are not sent.
+
+Reports are off by default and require `devices()`. The device must be connected, with *Work offline* switched off. Sending is limited to 10 requests per minute. Each report replaces the previous one for that device.
+
 ## Plugin options
 
 ```php
@@ -926,11 +1049,14 @@ FilamentWarpOfflinePlugin::make()
 | `offlinePage(bool\|string)` | `true` | Replace the *Offline* page with your own class (it must extend `Qalainau\FilamentWarpOffline\Pages\OfflinePage`), or `false` to take it off. See [Your own Offline page](#your-own-offline-page). |
 | `changeLog(bool, canView:)` | `true` | The change log and who may see it. |
 | `devices(bool, canView:)` | off | The [device list](#the-device-list): unsent changes and last sync per device, and deleting the data on a lost device. |
+| `diagnostics(bool)` | off | Let people send [device reports](#device-reports-diagnostics) to administrators. Requires `devices()`. |
 | `pwa(...)` | on | Web app manifest: name, short name, colors, icon. |
 | `pin(allowed:, required:, timeout:)` | allowed, not required, 15 min | With `required: true` nothing is kept on the device until a PIN is set. |
 | `expireAfter(?int $days)` | 14 | Delete records after this many days without syncing (`null`: never). |
 | `simulateOffline(bool\|Closure)` | `true` | The *Work offline* switch: use the offline table and form while still connected — to check everything is there before leaving, or for training. Nothing is sent while it is on. |
+| `uploadsOnWifiOnly(bool\|Closure)` | off | Hold changes with files and later changes to the same record on limited connections. *Sync now* sends everything. |
 | `maxImageWidth(int)` | 1600 | Longest side of photos after shrinking (0: send as taken). |
+| `referenceCacheLimit(megabytes:)` | 500 | Maximum total documents kept encrypted on this device. |
 | `photoCacheLimit(megabytes:)` | 200 | Photos kept for offline viewing; the oldest are removed first. |
 | `syncInterval(seconds:)` | 60 | How often to send and read while online. |
 | `tenantKey(?Closure)` | Filament's tenant | The tenant (company) when it is not a Filament tenant. See [Panels without tenancy](#panels-without-tenancy-tenantkey). |
@@ -940,6 +1066,7 @@ Per resource, in `offline(OfflineConfig $offline)`:
 | Method | |
 | --- | --- |
 | `query()`, `limit()`, `fullSyncEvery()`, `columns()`, `perPage()` | [What is carried](#choosing-what-goes-on-the-device) |
+| `references(array)` | [Documents to take along](#documents-to-take-along-references) |
 | `relationManagers(bool\|array, limit:)` | [Related lists, read-only](#viewing-a-record-and-its-related-lists) |
 | `scanColumn(?string)` | Scan button on the table |
 | `actions(array)` | [Offline actions](#actions-that-work-offline) |
@@ -1097,7 +1224,7 @@ Keep `'unsafe-eval'`: the Alpine.js bundled with Livewire evaluates `x-data` and
 ## Limits
 
 - Conditions that compare a typed value (`$get('amount') > 1000`) cannot be followed on the device; use `visibleJs()` for those ([details](#fields-that-depend-on-other-fields)).
-- Offline, the table and the form are drawn by Warp Offline, not by Livewire: columns, filters and fields that need the server ([list](#the-offline-form)) are shown as text or left out, and custom actions are not available — use `OfflineAction`.
+- Offline, the table and the form are drawn by Warp Offline, not by Livewire: columns, custom query filters (use [`OfflineFilter`](#filters-that-work-offline-offlinefilter) for shared conditions), and fields that need the server ([list](#the-offline-form)) are shown as text or left out, and custom actions are not available — use `OfflineAction`.
 - Page hooks (`mutateFormDataBeforeSave()`, `afterCreate()`…) do not run for offline changes; use `mutateBeforeSave()` and `afterSync()`.
 - `Builder` and many-to-many repeaters cannot be changed offline.
 - A photo can be saved on the device, but anything that needs the server cannot be used without a connection. Warp Painter's editing screen and its save (crop, rotate, layers) talk to the server, so a photo can be edited only while online; keep the Painter action out of the offline form, or tell people to edit after the photo is sent. Drawing on photos works offline with Warp Markup instead.
@@ -1123,6 +1250,20 @@ The interface is in English, Japanese, German, French, Spanish, Italian, Brazili
 
 Before each release, the full test suite runs on PHP 8.3, 8.4 and 8.5 × Laravel 12 and 13 × SQLite, MySQL, MariaDB and PostgreSQL, with each database at its newest and its oldest supported version. A version is released only when every combination passes.
 [See the results for each release](https://github.com/qalainau-labs/filament-warp-offline-docs/tree/main/test-runs).
+
+## Troubleshooting
+
+### `php artisan warp:doctor`
+
+If something does not work after installing or updating, run:
+
+```bash
+php artisan warp:doctor
+```
+
+It checks every Warp plugin in your app at once and changes nothing: the installed versions and whether Filament and Livewire meet each plugin's minimum, whether `php artisan filament:assets` was run after the last update, whether all Warp migrations have run, saved rows that a tenant panel cannot see, and the queue (the `sync` driver, failed Warp jobs). It exits with code 1 when it finds an error, so you can also run it after a deploy. Add `--json` for a machine-readable report. `php artisan about` also shows a short "Warp" section (versions and assets).
+
+When you contact support, please paste the output.
 
 ## Support
 

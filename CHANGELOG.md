@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-05
+
+### Added
+
+- `OfflineReference` carries manuals, drawings and photos encrypted on the device, with scoped downloads, document storage limits and offline viewing.
+- `VoiceNote` records and plays audio online and offline, queues encrypted files with photos, and provides `VoiceNoteEntry` for saved recordings.
+- `OfflineFilter` shares attribute conditions, calendar periods and inclusive date ranges between online Filament tables and offline tables, with optional default toggles.
+- Optional `uploadsOnWifiOnly()` holds changes with files and later changes to the same record on limited connections; text-only changes to other records still send, and *Sync now* sends everything.
+- Optional `diagnostics()` lets people send their device status to administrators, who can view the latest report in the device list without receiving typed values or photos.
+- Grouped writes expose a hidden `warp_change` Laravel Context with a source and shared operation UUID for other audit packages (owen-it, spatie), without adding a dependency or changing default output.
+- `php artisan warp:doctor` checks the installed Warp plugins in one go without changing anything: versions, the Filament and Livewire minimums, assets that were not published with `php artisan filament:assets`, migrations that have not run, saved rows without a tenant, and the queue. `php artisan about` shows a short "Warp" section. With several Warp plugins installed there is still one command and one section.
+- Smooth scrolling stops when the device asks for reduced motion, and focus rings and selected states stay visible with Windows high contrast (forced colors) and the increase contrast setting: they are drawn with lines instead of colors and shadows only. Nothing changes for other users.
+
 ## [1.4.0] - 2026-12-03
 
 ### Added
