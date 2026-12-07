@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-07
+
+### Added
+
+- `php artisan warp:doctor --database=<connection>` checks the migrations and the rows without a tenant on that database connection instead of the default one, for apps that keep the Warp tables on another connection.
+
+### Fixed
+
+- `php artisan warp:doctor` no longer repeats a table's "rows without a tenant" line once for every database on the same MySQL or PostgreSQL server that has a table with the same name (Laravel 12 and later). It now counts only the database the app uses, so the numbers are right too.
+- On SQLite (the default for new Laravel apps), coming back online no longer fails the sync with a server error now and then. When the device reconnects, Livewire, the device check and the sync all reach the server at once, and SQLite answered "database is locked" instead of waiting; the change stayed in the queue with a red notice until the next scheduled sync. The sync now tries the change again (up to 3 times) when the database was busy, and still saves it only once.
+
 ## [1.5.0] - 2026-12-05
 
 ### Added
