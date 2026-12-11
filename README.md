@@ -26,6 +26,7 @@ Switch on airplane mode (or the demo's *Work offline* switch), record an inspect
 - [Field inputs: scan, signature, location, voice](#field-inputs-scan-signature-location-voice)
 - [The checklist field](#the-checklist-field)
 - [Drawing on a photo (Warp Markup)](#drawing-on-a-photo-warp-markup)
+- [Business forms and button labels](#business-forms-and-button-labels)
 - [Cards and swipes on phones (Warp Mobile)](#cards-and-swipes-on-phones-warp-mobile)
 - [The Offline page](#the-offline-page)
 - [Protecting the device](#protecting-the-device)
@@ -275,14 +276,23 @@ Labels, helper texts (`helperText()`), placeholders, prefixes and suffixes are s
 
 ```php
 $offline
-    ->mutateBeforeSave(fn (array $data, ?Model $record, Operation $operation): array => [
+    ->mutateBeforeSave(fn (array $data, ?Model $record, Operation $operation, OfflinePress $press): array => [
         ...$data,
         'updated_by' => auth()->id(),
     ])
-    ->afterSync(function (Model $record, Operation $operation, array $changes): void {
+    ->afterSync(function (Model $record, Operation $operation, array $changes, OfflinePress $press): void {
         // runs on the server after a change from a device was saved
     });
 ```
+
+The fourth argument of both hooks is `Qalainau\FilamentWarpOffline\OfflinePress`. Existing three-argument closures continue to work. `OfflineAction::using()` receives the same object after its existing `$record` argument. Each change has one press object:
+
+- `at` and `receivedAt`: `CarbonImmutable` values in the application timezone, for the button press and server receipt respectively. An unreadable press time, or one more than five minutes into the future, uses the server time.
+- `offline`: `true` for a queued change, `false` for an online action.
+- `device`, `uuid`, `timezone`: the device ID, mutation UUID and validated device timezone; all three are `null` online.
+- `delaySeconds()`: non-negative seconds between the press and receipt.
+
+Online `OfflineAction::toAction()` calls use the same server time for `at` and `receivedAt`.
 
 Model events and observers run as usual.
 
@@ -850,6 +860,50 @@ Not offline:
 - A `MarkupField` inside a `Repeater` row.
 - Markup's workspace (`MarkupPage`: PDF drawings, findings, revisions) is an online page.
 
+## Business forms and button labels
+
+Use `saveUsing()` when an edit form calls a business operation rather than filling database columns. It applies to **updates only**, not creation or `OfflineAction`. Offline updates still check permissions, validation and conflicts, convert form values, run `mutateBeforeSave()` and attach uploads. The callback receives the resulting data (including stored photo paths) and `OfflinePress`, inside the sync transaction. It replaces both `fill()->save()` and relationship saving; `afterSync()` runs afterwards. A `RuntimeException` or `ValidationException` rejects the change and rolls back the transaction.
+
+```php
+use Illuminate\Database\Eloquent\Model;
+use Qalainau\FilamentWarpOffline\OfflineConfig;
+use Qalainau\FilamentWarpOffline\OfflinePress;
+
+public static function offline(OfflineConfig $offline): OfflineConfig
+{
+    return $offline
+        ->saveUsing(function (Model $record, array $data, OfflinePress $press): void {
+            $record->deliver(
+                photos: $data['photos'] ?? [],
+                signature: $data['signature'] ?? null,
+                name: $data['name'],
+                at: $press->at,
+                offline: $press->offline,
+            );
+        })
+        ->editLabel('Deliver')
+        ->saveLabel('Confirm delivery')
+        ->saveOfflineLabel('Keep delivery on device')
+        ->savedOfflineNotification('Delivery saved on this device.');
+}
+```
+
+Add `SavesWithOfflineConfig` to the resource's online `EditRecord` page to use the same callback there. Online calls receive `offline: false` and the current server time for both timestamps. A business `RuntimeException` shows a danger notification and halts saving; without `saveUsing()` the page uses its normal update method.
+
+```php
+use Filament\Resources\Pages\EditRecord;
+use Qalainau\FilamentWarpOffline\Concerns\SavesWithOfflineConfig;
+
+class EditDelivery extends EditRecord
+{
+    use SavesWithOfflineConfig;
+
+    protected static string $resource = DeliveryResource::class;
+}
+```
+
+`editLabel()`, `saveLabel()`, `saveOfflineLabel()` and `savedOfflineNotification()` each accept a string, a closure with no arguments (evaluated once when the schema is built), or `null` for the usual translation. They customize the offline list's edit button and edit swipe, the form's online/offline save buttons, and the single-form offline save notification. Bulk notifications keep their usual wording. Tables with neither bulk actions nor bulk deletion omit the selection checkboxes at every screen width.
+
 ## Cards and swipes on phones (Warp Mobile)
 
 *Passed*, with one swipe of a card, in a basement. When [Warp Mobile](https://warpui.com/mobile) is installed too, the offline list follows the resource's `mobileCards()` and `swipeActions()`: on narrow screens the rows are the same cards as online (title, subtitle, badge, picture and the other columns as *Label: value* lines), and swiping a card shows the same buttons. There is nothing to set up in Warp Offline; write the table once:
@@ -890,7 +944,9 @@ Notes:
 - With a mouse, swiping needs Warp Mobile's `->mouseGestures()`.
 - Nothing new is sent to the device but the column roles and the action names, and the buttons go through the same offline actions, form and delete as the rest of the list (the server checks each change when it is sent).
 - Adding Warp Mobile, or changing the table, changes the description of the list: devices download it again at their next sync.
-- Without Warp Mobile, or for a table without `mobileCards()`, the offline list is exactly as before.
+- Without `mobileCards()`, a table using Filament `Split` or `Stack` layouts also becomes a card. The first layout's `Split::from()` sets the breakpoint (`sm`, `md` or `lg`; otherwise `md`). Explicit Warp Mobile card settings take precedence.
+- Layout roles follow the table: badge columns are `badge`; non-badge columns before the first Stack in a Split are `avatar` (text works too); the first remaining column is `title`; later layout columns are `line`, small muted lines without a label. Columns outside the layout keep the usual `meta` role. Explicit `getMobileRole()` values take precedence, and selecting columns with `offline()->columns([...])` preserves their layout roles.
+- Without either mobile cards or a Split/Stack layout, the schema stays unchanged.
 
 ## The Offline page
 
@@ -1227,7 +1283,7 @@ Keep `'unsafe-eval'`: the Alpine.js bundled with Livewire evaluates `x-data` and
 - Offline, the table and the form are drawn by Warp Offline, not by Livewire: columns, custom query filters (use [`OfflineFilter`](#filters-that-work-offline-offlinefilter) for shared conditions), and fields that need the server ([list](#the-offline-form)) are shown as text or left out, and custom actions are not available — use `OfflineAction`.
 - Page hooks (`mutateFormDataBeforeSave()`, `afterCreate()`…) do not run for offline changes; use `mutateBeforeSave()` and `afterSync()`.
 - `Builder` and many-to-many repeaters cannot be changed offline.
-- A photo can be saved on the device, but anything that needs the server cannot be used without a connection. Warp Painter's editing screen and its save (crop, rotate, layers) talk to the server, so a photo can be edited only while online; keep the Painter action out of the offline form, or tell people to edit after the photo is sent. Drawing on photos works offline with Warp Markup instead.
+- A photo can be saved on the device, but anything that needs the server cannot be used without a connection. Warp Painter's editing screen and its save (crop, rotate, layers) talk to the server, so a photo can be edited only while online; the offline form replaces the pencil with “You can draw on these photos once you're back online.” Drawing on photos works offline with Warp Markup instead.
 - Drawing on photos needs Warp Markup; its `MarkupField` works offline when its picture comes from `imageFrom()` or a fixed URL ([details](#drawing-on-a-photo-warp-markup)).
 - Cards and swipes on phones follow Warp Mobile's `mobileCards()` and `swipeActions()` when Warp Mobile is installed; only offline actions, `edit`, `view` and `delete` can be swipe buttons offline ([details](#cards-and-swipes-on-phones-warp-mobile)).
 - Relation managers can be read offline ([`relationManagers()`](#viewing-a-record-and-its-related-lists)), not changed, and an `infolist()` is not drawn offline.

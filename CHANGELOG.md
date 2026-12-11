@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-12
+
+### Added
+
+- `OfflineConfig::saveUsing()` for edit forms that call business operations instead of filling columns, and `SavesWithOfflineConfig` for the same callback on online edit pages.
+- `OfflinePress` as the fourth argument of `afterSync()` and `mutateBeforeSave()`, and the second argument of `OfflineAction::using()`, preserving existing callbacks.
+- Phone cards inferred from Filament Split/Stack layouts, including text avatars and muted lines without labels.
+- Resource-specific `editLabel()`, `saveLabel()`, `saveOfflineLabel()` and `savedOfflineNotification()` settings.
+- A translated hint on Painter-enabled photo fields explaining that drawing becomes available online.
+
+### Fixed
+
+- Offline form errors clear when the corresponding field changes, including nested rows, photos, signatures and checklists.
+- Sync response rows retain query aggregates such as `withCount()`.
+- The status bar stays above the page heading when switching between online and offline work.
+- Tables without bulk actions or bulk deletion no longer show unused selection checkboxes.
+- In offline forms, a `Hidden` field (also inside a repeater) no longer adds an empty row to the form after you change another field that shows or hides fields, or after a newer form arrives with a sync.
+
 ## [1.6.0] - 2026-12-07
 
 ### Added
