@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.7.1] - 2026-12-21
+
+### Fixed
+
+- In a panel with `->spa()`, leaving a table page while the table was still waiting for an answer (the refresh Warp Offline sends when a page opens or after syncing, sorting, searching) no longer fills the browser console with errors such as “getSelectedRecordsCount is not defined” and “isRecordSelected is not defined”. An answer that arrives after you have left a page is no longer applied to that page. Warp Mobile already did this; panels with Warp Offline but without Warp Mobile now get it too.
+
 ## [1.7.0] - 2026-12-12
 
 ### Added
