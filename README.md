@@ -616,7 +616,7 @@ public static function offline(OfflineConfig $offline): OfflineConfig
 | `OfflineConfig::references(array)` | Registers references; duplicate names and other types are rejected. |
 | `referenceCacheLimit(megabytes: 500)` | Plugin option: maximum total document bytes kept on the device (default 500 MB). Files that do not fit are skipped; smaller files can still fit. |
 
-The offline form and detail show **Documents**, grouped by label, with each file's name and size. A document already on the device is decrypted and opened in a new tab; if popups are blocked, it downloads instead. A missing document opens from the server while connected, and is disabled without a connection. The Offline page shows the total and warns about skipped or failed downloads.
+The offline form and detail show **Documents**, grouped by label, with each file's name and size. A document already on the device is decrypted and opened in a new tab; if popups are blocked, it downloads instead. Images, PDFs and videos (MP4, WebM, Ogg, QuickTime) open in the browser; every other type, such as HTML, XML, text, CSV and Office files, is always downloaded. A missing document opens from the server while connected, and is disabled without a connection. The Offline page shows the total and warns about skipped or failed downloads.
 
 Documents are encrypted on the device with the same vault as records and photos, and are removed when device data is wiped. Opening a document hands its decrypted content to the browser's PDF or image viewer, where it becomes a temporary browser file. The download route applies the dataset's current `query()` and tenant scope, and accepts an opaque file ID, never a client-supplied storage path.
 

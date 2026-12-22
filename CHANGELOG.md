@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.7.2] - 2026-12-22
+
+### Fixed
+
+- Documents taken along with `references()` are served and opened more strictly. Images, PDFs and videos still open in a new tab; every other type (for example HTML, XML, text and CSV) is now saved as a file instead of being shown in the browser. This also applies to documents already kept on a device.
+
 ## [1.7.1] - 2026-12-21
 
 ### Fixed
