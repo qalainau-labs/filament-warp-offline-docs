@@ -5,6 +5,13 @@ All notable changes to `qalainau/filament-warp-offline` will be documented in th
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.8.1] - 2026-12-25
+
+### Fixed
+
+- The change log no longer keeps the typed value of an attribute that your model casts as `hashed` or `encrypted` (for example a password). A `hashed` value is stored as `••••••`; an `encrypted` value is stored encrypted and still shown in the change log. Rows written before this update keep what they stored: `hashed` values are masked on screen, but they are still in the database. To remove them, delete those rows from `warp_offline_changes` (for example `where model_type = 'App\\Models\\User'`).
+- With a table prefix on the database connection (such as `app_`), `php artisan migrate` on MySQL no longer fails because an index name is longer than 64 characters. This changes new installations only; an existing installation keeps its indexes and needs no migration.
+
 ## [1.8.0] - 2026-12-25
 
 ### Changed

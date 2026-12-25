@@ -1026,6 +1026,8 @@ FilamentWarpOfflinePlugin::make()
 
 The log is also what makes repeated sends safe, so keep it for a while; `warp-offline:prune --changes-after=180` deletes entries older than 180 days.
 
+Attributes that your model casts as `hashed` are stored in the log as `••••••`; `encrypted` ones are stored encrypted and shown decrypted on this screen.
+
 ## The device list
 
 Who has offline data on which device — and what to do when a phone is lost.
