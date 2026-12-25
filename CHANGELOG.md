@@ -5,7 +5,17 @@ All notable changes to `qalainau/filament-warp-offline` will be documented in th
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.8.0] - 2026-12-25
+
+### Changed
+
+- A change to the rows of a JSON repeater is refused with a message when the server cannot tell which saved row a row belongs to **and** the saved rows hold values the device cannot edit. This can happen to changes made before this update, or when a colleague changed those values meanwhile. Discard the change on the device, let it load the latest data and make it again. Repeaters whose fields can all be edited offline work as before. Devices read the records of forms with a repeater once more after the update.
+- `warp-offline:prune` keeps the photos of a conflict or a refused change until the person answers it (or its entry in the change log is deleted, 180 days by default). If you run it with `--changes-after=0`, photos of changes that are never answered stay on the disk.
+
+### Fixed
+
+- Repeaters stored as JSON: changing a row offline no longer removes the values the device cannot edit (nested repeaters, disabled fields, columns that are not in the form or are hidden) from every row. They stay with their row when rows are moved, deleted or added.
+- `warp-offline:prune` no longer deletes the photo of a conflict after two days, before anyone chose which version to keep. The device had already removed its own copy, so the photo was lost.
 
 ## [1.7.2] - 2026-12-22
 

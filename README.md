@@ -668,7 +668,7 @@ A change can be refused because a rule only the server can check failed (`unique
 
 - Images are shrunk on the device before sending (longest side 1600 px by default, [`maxImageWidth()`](#plugin-options)), which keeps uploads short on a weak signal.
 - When the connection is back, each file is uploaded first — to the field's disk and directory, with the field's visibility, checked against its accepted types and maximum size — and the change then refers to the stored path. Each upload has an ID too: sending it again does not store it twice.
-- Files that were uploaded but never used by a saved change (the person discarded the change) are deleted by `warp-offline:prune`.
+- Files that were uploaded but never used by a saved change (the person discarded the change) are deleted by `warp-offline:prune`. Photos of a change that still waits for an answer (a conflict, or a change the server refused) are kept until it is answered or its entry in the change log is deleted.
 
 ### Photos only on Wi-Fi (uploadsOnWifiOnly())
 
