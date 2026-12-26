@@ -737,6 +737,40 @@ use Qalainau\FilamentWarpOffline\Infolists\Components\VoiceNoteEntry;
 VoiceNoteEntry::make('memo_audio')->disk('public'),
 ```
 
+### Security of voice notes and checklist photos
+
+The value of a field can be changed in the browser. In an online form, `VoiceNote` and `Checklist` therefore take only:
+
+- files the person uploads;
+- files directly in the field's own `directory()` that have a generated name;
+- outside of a repeater or builder, the files the record has in this very field;
+- files your app allows.
+
+**Inside a repeater, a builder or another component with rows, the record is no proof**, because a row saved to a JSON column can hold values that no field has checked. Such a file is not played or shown. A row that is saved without changes keeps it as it is; when the row changes, saving stops with a message. If your rows hold files from another folder, or with names of your own, allow them:
+
+```php
+use Illuminate\Database\Eloquent\Model;
+
+$isOurs = fn (string $file, ?Model $record): bool => ImportedFile::query()->whereBelongsTo($record)->where('path', $file)->exists();
+
+Repeater::make('visits')->schema([
+    VoiceNote::make('memo')->allowFilePathUsing($isOurs),
+    Checklist::make('checklist')->items([...])->allowPhotoPathsUsing(fn (string $path, ?Model $record): bool => $isOurs($path, $record)),
+])
+
+// The same rows in an infolist
+RepeatableEntry::make('visits')->schema([
+    VoiceNoteEntry::make('memo')->allowFilePathUsing($isOurs),
+])
+```
+
+Return `true` only for a file that this person may open. Compare it with a value from your database that a form cannot write.
+
+Rules for your forms:
+
+- **Do not give two fields the same name**, for example a `TextInput` and a VoiceNote that take turns with `visible()`. Whatever someone typed into the text field is then the record's own value, and the voice note cannot tell it from a file it saved.
+- **Do not let other fields write into its column.** In a JSON column outside of rows, keep it under a key of its own that no `KeyValue`, text field or JSON editor can write.
+
 ## The checklist field
 
 An inspection is usually a list of points to tick off: *OK*, *Not OK* or *N/A*, with a note and a photo where something is wrong. `Checklist` is one form field for the whole list. It works in the normal online form and in the offline form alike, and saves into one JSON column.
@@ -987,8 +1021,9 @@ FilamentWarpOfflinePlugin::make()
 
 - **Encrypted.** Records, queued changes, drafts and photos are encrypted (AES-GCM, 256 bit). The key is wrapped by a key the browser keeps and cannot export, so the data cannot be read from the device's disk outside the browser.
 - **PIN.** With a PIN, the key is wrapped by the PIN instead (PBKDF2). The data opens for a time after the PIN is entered and locks again after `timeout` minutes without use. After five wrong PINs the data on the device is deleted, and the status bar says so until the device is prepared again or a new PIN is set.
-- **Deleted on logout.** Logging out of the panel deletes the device's data and the stored pages. If changes are still waiting, the person is asked first.
+- **Deleted on logout.** Logging out of the panel deletes the device's data and the stored pages and photos, also when another tab is open or something is still being downloaded. If changes are still waiting, the person is asked first. Records of other panels and companies the person opened stay encrypted on the device until someone opens that panel or company again: if it is a different person, they are deleted first. Logouts that Warp Offline cannot see are covered in [Your own logout](#your-own-logout).
 - **Deleted when someone else signs in.** If a different user signs in on the device, the previous user's data is deleted before anything is shown.
+- **Kept apart on shared devices.** Stored pages and photos belong to the person and company that opened them. The same address opened by another person, or in another company, is never answered with someone else's copy, online or offline. On a shared device, ask people to log out when they finish: until someone else signs in, a device whose session merely ended still opens the last person's offline data. A PIN locks the records, unsent changes and drafts, but not the stored copies of ordinary panel pages.
 - **Deleted when not used.** After `expireAfter()` days without a successful sync, the records are deleted; changes not sent yet are kept so no work is lost.
 
 ```php
@@ -996,6 +1031,23 @@ FilamentWarpOfflinePlugin::make()
     ->pin(required: true, timeout: 10)
     ->expireAfter(days: 7)
 ```
+
+### Your own logout
+
+Warp Offline deletes the device's data when a form is sent to the panel's own logout address (`filament()->getLogoutUrl()`), which is what Filament's user menu does. It does not notice these logouts, and the last person's data stays on the device until someone else signs in to the panel:
+
+- **A logout route of your own.** Send people to the panel's logout address instead, and do your extra work in a listener for Laravel's `Illuminate\Auth\Events\Logout` event or in your own `Filament\Auth\Http\Responses\Contracts\LogoutResponse`. If you must keep your route, delete the data from a panel page first. This does not ask about unsent changes, and it deletes them too, so check for them yourself:
+
+  ```js
+  const offline = window.WarpOffline
+  const { pending, failed, conflicts } = offline.state
+
+  if (pending + failed + conflicts === 0 || confirm('Unsent changes will be deleted. Log out?')) {
+      await offline.logout(document.querySelector('#my-logout-form')) // deletes the data, then submits the form
+  }
+  ```
+
+- **A logout from a page without Warp Offline**, such as another panel that does not have the plugin, or your public site. `window.WarpOffline` does not exist there. Link to a page of the panel that has the plugin and let people log out there. A PIN locks the records left behind, but not the stored copies of ordinary panel pages.
 
 ## Install as an app
 
@@ -1026,7 +1078,49 @@ FilamentWarpOfflinePlugin::make()
 
 The log is also what makes repeated sends safe, so keep it for a while; `warp-offline:prune --changes-after=180` deletes entries older than 180 days.
 
-Attributes that your model casts as `hashed` are stored in the log as `••••••`; `encrypted` ones are stored encrypted and shown decrypted on this screen.
+Attributes that your model casts as `hashed` are stored in the log as `••••••`; `encrypted` ones are stored encrypted and shown decrypted on this screen. The same goes for the rows of a relationship repeater, by the casts of the related model.
+
+### Values stored by earlier versions
+
+1.8.0 and earlier kept the values of `hashed` and `encrypted` attributes in the log as the device sent them, also in the rows of a relationship repeater. The screen masks the `hashed` ones, but the values are still in the `warp_offline_changes` table. Updating does not change them. To remove them, run this once for each model, with the names of its attributes:
+
+<!-- mask-earlier-changes -->
+```php
+use App\Models\Customer;
+use Illuminate\Support\Str;
+use Qalainau\FilamentWarpOffline\Models\OfflineChange;
+
+// An attribute of the model, or a column in the rows of a repeater
+$secrets = ['pin', 'contacts.*.tax_number'];
+
+$mask = function (array $values, string $path = '') use (&$mask, $secrets): array {
+    foreach ($values as $key => $value) {
+        if (is_array($value)) {
+            $values[$key] = $mask($value, "{$path}{$key}.");
+        } elseif (filled($value) && $key !== '__warp_encrypted' && Str::is([...$secrets, ...array_map(fn (string $name): string => "{$name}.*", $secrets)], $path.$key)) {
+            $values[$key] = '••••••';
+        }
+    }
+
+    return $values;
+};
+
+OfflineChange::query()->where('model_type', Customer::class)->lazyById()->each(function (OfflineChange $change) use ($mask): void {
+    $result = $change->result;
+
+    if (is_array($result['conflicts'] ?? null)) {
+        $result['conflicts'] = $mask($result['conflicts']);
+    }
+
+    $change->update([
+        'changes' => $change->changes === null ? null : $mask($change->changes),
+        'base' => $change->base === null ? null : $mask($change->base),
+        'result' => $result,
+    ]);
+});
+```
+
+This covers every company. Add `->where('tenant_id', …)` to do one company at a time. Values that are already stored encrypted stay readable in the change log. Mask the entries instead of deleting them: a device that sends a change again is recognized by its entry. Backups of the database made before this still hold the values.
 
 ## The device list
 

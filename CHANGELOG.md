@@ -5,6 +5,32 @@ All notable changes to `qalainau/filament-warp-offline` will be documented in th
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+## [1.9.0] - 2026-12-26
+
+After updating, run `php artisan filament:assets` (Composer does this for you when your app has Filament's usual `filament:upgrade` script).
+
+### Security
+
+- On a device that several people use, pages and photos saved for offline use are now kept separately for each person and company, and deleting them (logging out, a remote delete, wrong PINs, expired data, another person signing in) also covers other open tabs and downloads that are still running. When a device syncs after the update, the pages and photos saved by earlier versions are saved again and the old copies are deleted. If the server cannot answer at that moment, the old copies stay and still open offline for the same person, and the device tries again later. Photos from other sites that do not allow scripts to read them are saved again when they are next shown. Changes not sent yet, their photos and drafts are not touched.
+- A signed-in user could get the address of another file on the same storage disk through a checklist or voice note field in an online form, or save its path. The fields now take only files you upload, files directly in the field's own `directory()` that have a generated name, files the record has in that field outside of repeaters and builders, and files your app allows.
+- Voice notes in the rows of a repeater or builder follow the same rule in infolists.
+- The window of a change in the change log no longer sends the stored form of encrypted values to the browser; it still shows the values.
+- **If your models have `hashed` or `encrypted` attributes and you used 1.8.0 or earlier**, change log entries from that time still hold their values, also in the rows of a relationship repeater. Remove them once with the code in the README under “Values stored by earlier versions”. It masks only those values and keeps the entries, so you do not need to delete rows. Updating does not change old entries by itself.
+- The change log and conflict answers now show a value from a device exactly as it was sent, and turn back into readable text only the values of attributes that your model casts as `encrypted`.
+
+### Changed
+
+- *Prepare to go offline* no longer says the device is ready when a page or photo could not be saved because the server did not answer or answered with an error; it shows the error, and you can press the button again. Pages and photos the person may not open, or that no longer exist, do not count.
+- Outside a record, a checklist or voice note shows and saves an existing file only when it is in the field's `directory()` and has a generated name. `preventFilePathTampering(false)` on the voice note turns the check off.
+- **If rows of a repeater or builder hold voice notes or checklist photos from another folder, or with names of your own, they are no longer played or shown until you allow them** with `allowFilePathUsing()` or `allowPhotoPathsUsing()`. A row that is saved without changes keeps its files; when the row changes, saving stops with a message. The README shows an example in “Security of voice notes and checklist photos”.
+- If your own code gives the rows of a repeater or builder keys of its own, use letters, digits, spaces, `-`, `_` and `/` in them. With other keys, saving stops with a validation message; nothing is lost. Keys that Filament makes are not affected.
+
+### Added
+
+- `allowPhotoPathsUsing(fn (string $path, ?Model $record): bool => …)` on `Checklist`, and `allowFilePathUsing()` on `VoiceNoteEntry`, accept existing files that your own code put there. On `VoiceNote`, use Filament's own `allowFilePathUsing()`.
+
 ## [1.8.1] - 2026-12-25
 
 ### Fixed
@@ -123,6 +149,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [1.1.0] - 2026-11-22
 
 ### Fixed
+
 - **A device's first report could fail with HTTP 500**: with the device list on (`devices()`), when the first two reports of a new device arrived at the same time (for example right after preparing it), both tried to add the device and the second one failed on the unique device ID. The second report now updates the row the first one added.
 
 - **The panel's root page (for example `/admin`, a page with the slug `/` and `HasOfflineActions`) could not be opened offline.** The service worker's scope ended with a slash (`/admin/`), so `/admin` itself was outside it: the page was never saved and showed the browser's offline error. The scope is now `/admin` (the manifest scope and `Service-Worker-Allowed` too), and the home screen still opens `/admin/`. A device registers the new scope the next time the panel is opened online; the root page is saved from the visit after that. Because a scope is a text prefix, a page whose address only begins with the panel's (`/admin-reports`, `/administrator`) is also under the service worker; Warp Offline leaves those pages and their files alone.
