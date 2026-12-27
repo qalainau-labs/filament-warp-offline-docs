@@ -1021,9 +1021,10 @@ FilamentWarpOfflinePlugin::make()
 
 - **Encrypted.** Records, queued changes, drafts and photos are encrypted (AES-GCM, 256 bit). The key is wrapped by a key the browser keeps and cannot export, so the data cannot be read from the device's disk outside the browser.
 - **PIN.** With a PIN, the key is wrapped by the PIN instead (PBKDF2). The data opens for a time after the PIN is entered and locks again after `timeout` minutes without use. After five wrong PINs the data on the device is deleted, and the status bar says so until the device is prepared again or a new PIN is set.
-- **Deleted on logout.** Logging out of the panel deletes the device's data and the stored pages and photos, also when another tab is open or something is still being downloaded. If changes are still waiting, the person is asked first. Records of other panels and companies the person opened stay encrypted on the device until someone opens that panel or company again: if it is a different person, they are deleted first. Logouts that Warp Offline cannot see are covered in [Your own logout](#your-own-logout).
-- **Deleted when someone else signs in.** If a different user signs in on the device, the previous user's data is deleted before anything is shown.
+- **Deleted on logout.** Logging out of the panel deletes the device's data and the stored pages and photos, also when another tab is open or something is still being downloaded. If changes are still waiting, the person is asked first. It covers every company and every panel the person opened on the device, and unsent changes there are counted in the question. Logouts that Warp Offline cannot see are covered in [Your own logout](#your-own-logout).
+- **Deleted when someone else signs in.** If a different user signs in on the device, the previous user's data is deleted before anything is shown, for every company of the panel. Unsent changes are deleted with it, so ask people to sync and log out before they hand the device over. The same happens when an administrator signs in as another user in the same browser (impersonation).
 - **Kept apart on shared devices.** Stored pages and photos belong to the person and company that opened them. The same address opened by another person, or in another company, is never answered with someone else's copy, online or offline. On a shared device, ask people to log out when they finish: until someone else signs in, a device whose session merely ended still opens the last person's offline data. A PIN locks the records, unsent changes and drafts, but not the stored copies of ordinary panel pages.
+- **What deletes only the open company.** *Delete offline data* on the Offline page, five wrong PINs and an administrator's [*Delete data on the device*](#the-device-list) delete the records of one company; those of the person's other companies stay.
 - **Deleted when not used.** After `expireAfter()` days without a successful sync, the records are deleted; changes not sent yet are kept so no work is lost.
 
 ```php
@@ -1040,12 +1041,14 @@ Warp Offline deletes the device's data when a form is sent to the panel's own lo
 
   ```js
   const offline = window.WarpOffline
-  const { pending, failed, conflicts } = offline.state
 
-  if (pending + failed + conflicts === 0 || confirm('Unsent changes will be deleted. Log out?')) {
-      await offline.logout(document.querySelector('#my-logout-form')) // deletes the data, then submits the form
+  // Unsent changes on this device, in every company of the person
+  if ((await offline.unsent()) === 0 || confirm('Unsent changes will be deleted. Log out?')) {
+      await offline.leave(document.querySelector('#my-logout-form')) // deletes the data, then submits the form
   }
   ```
+
+  `offline.logout(form)`, which earlier versions of this page used, still works; it now shows the panel's own question when another company has unsent changes.
 
 - **A logout from a page without Warp Offline**, such as another panel that does not have the plugin, or your public site. `window.WarpOffline` does not exist there. Link to a page of the panel that has the plugin and let people log out there. A PIN locks the records left behind, but not the stored copies of ordinary panel pages.
 
@@ -1144,7 +1147,7 @@ This adds *Offline devices* to the panel's menu. Each device that holds offline 
 
 The numbers are what the device reported **the last time it reached the server** — a device that is offline right now cannot say what was typed since. The filter *With changes not sent yet* shows the devices to chase.
 
-**Delete data on the device.** For a lost or stolen device (the confirmation names the person and the device once more): the next time the device reaches the server — signed in or not — it deletes its records, its unsent changes, its photos and the stored pages, signs out, and tells the person *An administrator deleted the offline data on this device.* Until the device was reached, *Do not delete* takes the request back. A deleted device stays in the list as *Deleted*; when the person prepares the device again, it is listed as a new one.
+**Delete data on the device.** For a lost or stolen device (the confirmation names the person and the device once more): the next time the device reaches the server — signed in or not — it deletes its records, its unsent changes, its photos and the stored pages, signs out, and tells the person *An administrator deleted the offline data on this device.* In a panel with tenancy this covers the records of your company only: records and unsent changes of other companies the person works for stay encrypted on the device, and are sent when the person signs in again. They are deleted when that person logs out or someone else signs in, or by an administrator of that company. Until the device was reached, *Do not delete* takes the request back. A deleted device stays in the list as *Deleted*; when the person prepares the device again, it is listed as a new one.
 
 **Remove from the list** only removes the entry (a device nobody uses any more). The data on the device stays, and the device is listed again at its next sync.
 

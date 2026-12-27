@@ -5,6 +5,21 @@ All notable changes to `qalainau/filament-warp-offline` will be documented in th
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.9.2] - 2026-12-27
+
+After updating, run `php artisan filament:assets` (Composer does this for you when your app has Filament's usual `filament:upgrade` script).
+
+### Security
+
+- Logging out now deletes the offline data of every company and every panel the person opened on the device, not only of the company that was open. This includes data saved by earlier versions. Data of other people in other panels and your app's own browser databases are not touched. *Delete offline data*, five wrong PINs and an administrator's *Delete data on the device* still delete only the records of one company.
+- When another person signs in without a logout, the previous person's records are no longer shown while the server is being asked who is signed in, and they are deleted for every company of the panel, including changes that were not sent.
+- Another tab no longer saves records again between the deletion and the end of the logout.
+
+### Changed
+
+- The question before a logout also counts unsent changes in the person's other companies and panels.
+- If you call `WarpOffline.logout(form)` from your own code, it now asks when another company has unsent changes. Use `await WarpOffline.unsent()` to count them and `WarpOffline.leave(form)` to log out without a question (see “Your own logout” in the README).
+
 ## [1.9.1] - 2026-12-27
 
 ### Security
