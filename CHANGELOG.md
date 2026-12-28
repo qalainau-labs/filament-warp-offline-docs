@@ -5,6 +5,12 @@ All notable changes to `qalainau/filament-warp-offline` will be documented in th
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.9.4] - 2026-12-28
+
+### Fixed
+
+- A press of an `OfflinePageAction` with `successNotificationTitle()` showed the same notification twice when online. When the press was refused, the message of success appeared next to the reason. One press now shows one notification.
+
 ## [1.9.3] - 2026-12-28
 
 Run `php artisan filament:assets` after this update (Composer does this for you when your app has Filament's usual `filament:upgrade` script).
