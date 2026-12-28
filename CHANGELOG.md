@@ -5,6 +5,23 @@ All notable changes to `qalainau/filament-warp-offline` will be documented in th
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.9.3] - 2026-12-28
+
+Run `php artisan filament:assets` after this update (Composer does this for you when your app has Filament's usual `filament:upgrade` script).
+
+### Fixed
+
+- When the changes waiting on a device were too large for the server to accept at once (HTTP 413), the device sent the same changes again and again, and none of the later changes arrived. They are now sent in smaller parts. A single change that is too large by itself stays on the device under *Changes*, with the reason and the *Fix* and *Discard* buttons, and the other changes are sent.
+- A photo or file that the server refused because of its size or type also held back every later change. Now only the change with that file waits under *Changes*. The file is kept until the change is fixed or discarded.
+- A photo could be lost when it was sent but its change was not (the change was too large, or there was no connection for days): `warp-offline:prune` deleted the photo on the server after two days, and the device had no copy. The device now keeps its copy until the server has answered the change, and sends the photo again.
+- Edits to a new record are no longer sent before the record itself when the server did not accept the new record. They wait until it is fixed.
+- *Prepare to go offline* ended with “You are offline” when one photo address on your site redirected to another site that does not allow scripts to read it. The preparation now finishes. That photo is left out and is not available offline until it has been shown once.
+- After an update of the plugin or a change of language, a page could stay blank and keep loading: the browser sometimes left the new service worker waiting for about 30 seconds, and a page opened in that time could get no answer. The new version now takes over within about a second.
+- *Prepare to go offline* never ended when the browser stopped the service worker while it was saving pages or photos. It now ends with an error after 30 seconds without a sign of life, and you can press *Prepare now* again. Large pages and slow connections are not cut off.
+- On a storage disk with `'throw' => false` (Laravel's default), a photo or file that could not be saved was reported to the device as uploaded, and the file was lost. The upload now fails, and a checklist photo is not added.
+- Editing a record again after the server refused a change to it saved nothing: the edit came back as a conflict although nobody else had changed the record, and *Fix* showed the older value. The later value is now the one that is saved, and *Fix* keeps it. The same holds for a new record edited after the server refused to create it.
+- *Fix* showed no reason under a photo field whose photo the server had refused.
+
 ## [1.9.2] - 2026-12-27
 
 After updating, run `php artisan filament:assets` (Composer does this for you when your app has Filament's usual `filament:upgrade` script).
