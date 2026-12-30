@@ -1340,6 +1340,7 @@ Then, in that panel:
 - Every change in the change log and every uploaded photo is saved with that company.
 - The change log lists only that company's changes.
 - A photo is only used for a change of the same company, and each company has its own database on the device.
+- A page that is still open after the company was switched in another tab does not send its changes to the company of now: it says so, keeps them on the device and sends them when you go back to their company. The closure must therefore answer the same company for every request of the panel, also the ones under `{panel}/warp-offline/`.
 
 Return the tenant **model** when you can: `tenant_type` is then its morph class, the same pair a panel with Filament tenancy on that model stores, so the rows of both panels belong to the same company. A plain key is stored with the panel's tenant model as the type when the panel has tenancy, otherwise with the type `custom`. `null` means rows without a tenant (and the change log lists only those).
 
@@ -1421,6 +1422,10 @@ php artisan warp:doctor
 It checks every Warp plugin in your app at once and changes nothing: the installed versions and whether Filament and Livewire meet each plugin's minimum, whether `php artisan filament:assets` was run after the last update, whether all Warp migrations have run, saved rows that a tenant panel cannot see, and the queue (the `sync` driver, failed Warp jobs). It exits with code 1 when it finds an error, so you can also run it after a deploy. Add `--json` for a machine-readable report. If the Warp tables live on a database connection other than the default one, add `--database=<connection>` to check the migrations and tenant rows there. `php artisan about` also shows a short "Warp" section (versions and assets).
 
 When you contact support, please paste the output.
+
+### The list stays empty on one device, or its changes are never sent
+
+Up to 1.9.4, opening a panel in two tabs at the same moment on a new device could leave data on it that can no longer be read. On that device the offline list stays empty and syncing stops. Open the *Offline* page there and press **Delete offline data**: the device then loads the records again. Changes that were not sent yet cannot be recovered. From 1.9.5 on this no longer happens on a new device.
 
 ## Support
 

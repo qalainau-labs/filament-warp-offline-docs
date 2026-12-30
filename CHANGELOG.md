@@ -5,6 +5,39 @@ All notable changes to `qalainau/filament-warp-offline` will be documented in th
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.9.5] - 2026-12-30
+
+Run `php artisan filament:assets` after this update.
+
+If you use `tenantKey()`, check that it answers the same company for every request of the panel, also the ones under `{panel}/warp-offline/`. When the answers differ, the page now says that another company is open and keeps the changes on the device instead of sending them.
+
+If the offline list stays empty or syncing stops on one device, open the *Offline* page there and press **Delete offline data**. The device loads the records again; changes that were not sent yet cannot be recovered.
+
+### Fixed
+
+- An edit made while the device was sending changes, for example during a photo upload, could be lost without a message. It is now kept and sent after the change that was on its way. Two edits saved at the same moment are both kept.
+- An edit made after a change whose answer never arrived (the connection dropped) could be lost: the server had already saved the first change and did not read the rest. The edit is now sent as a change of its own.
+- With the app open in two tabs, an edit could be lost when both sent the same change. One tab at a time now sends the changes.
+- When a change was refused, a second edit of the same record sent together with it could be shown as a conflict although nobody else had changed the record. The second edit now waits for the answer to the first.
+- A new record that was deleted on the device while its photo was being sent was still created on the server. It is no longer sent.
+- An edit made after an action on the same record was sent together with the edit before the action, so the action could overwrite the later value. Changes of a record now reach the server in the order they were made.
+- An edit of a new record saved at the moment the server answered its creation could stay on the device and never be sent. It is now sent to the record the server created, also when the app was closed at that moment.
+- Changing a photo field again while its first photo was being sent, in a form that was still open after it was sent, or after the answer to it got lost for half a day, could show a conflict although nobody else had changed the record, and choosing your own version could lose the first photo. All changes on the device now use the photo that was sent, and both photos are saved.
+- An edit saved at the moment the device was storing records from the server disappeared from the list on the device until it was sent. The next edit of the same field then started from the older value, so a second photo could replace the first. The list now keeps the edit.
+- An edit saved at the moment a single change was refused as too large could be lost. It is now a change of its own.
+- A change that still named a photo the device had not sent was saved without the photo, and the device was told that it was saved. It is now refused with the reason under the field, and waits under *Changes*.
+- When another person signed in on the same browser without a sign-out, a form left open by the person before could be saved as a change of the next one. The page now closes what was open and says that it was not saved, and nothing of the person before is kept on the device for the next one.
+- Saving a form after the data on the device was removed in another tab did nothing and said nothing. The page now says that it was not saved and why, and keeps what was written on the screen.
+- In a panel with `->spa()`, switching to another company kept working with the storage of the company before: a change made after the switch could go to the wrong company and replace a change that was waiting there. The page now loads once when the company changes. What was waiting in the other company stays on the device and is sent when you go back to it.
+- A photo of a checklist went into another record when that record was opened while the photo was being added. It is no longer put there.
+- In a panel whose company is not in the URL (`tenantKey()`), a page left open while another tab switched to another company sent its waiting changes and photos to the company of now, and could show that company's records in its own list. The server now refuses what a page of another company sends, and the page says so. The changes stay on the device and are sent once when you go back to their company. Pages that were open before this update keep working.
+- With the same record open in two tabs, adding a photo in one tab at the moment the other began to send could remove a photo that was already saved. Both photos are now kept.
+- When a panel was opened in two tabs at the same moment on a device that had no data yet, what one of the tabs saved could not be read again and was not sent. Both tabs now use the same key.
+- With the same record open in two tabs, changing the same field in both and saving one after the other lost the first value without a message. The second change is now kept apart and shown as a conflict, so you can choose. Edits made one after the other in one tab are still sent as one change.
+- Restoring what was typed into a form and saving it put the other fields back to their values of the time it was typed, over what a colleague had changed since. Only what was typed is restored now, and when a colleague changed the same field, it is shown as a conflict.
+- A new record that the server had refused, put right with *Fix* in two tabs, was created twice, and so was a deleted record brought back with *Create again* in two tabs. Both are now one record, with what was typed in both tabs.
+- Pressing *Discard* for a refused new record that another tab had already put right removed the corrected record from the list, and could remove the edits waiting behind it. They now stay.
+
 ## [1.9.4] - 2026-12-28
 
 ### Fixed
